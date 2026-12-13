@@ -196,6 +196,38 @@ p { margin: 0; }
 .work__sheet { background: var(--surface); box-shadow: 0 0 0 1px var(--rule); }
 .work__sheet img { width: 100%; }
 
+/* 대표 이미지를 누르면 전체 상세페이지가 열림 */
+.work__open { display: block; position: relative; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; font: inherit; }
+.work__open-badge {
+  position: absolute; top: 16px; right: 16px; z-index: 1;
+  padding: 9px 16px; border-radius: 999px; background: var(--ink); color: var(--paper);
+  font-size: 0.8125rem; font-weight: 700; letter-spacing: -0.01em; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  transition: background 0.2s;
+}
+.work__open:hover .work__open-badge, .work__open:focus-visible .work__open-badge { background: var(--accent); color: var(--accent-ink); }
+.work__full-btn { margin-top: 16px; width: 100%; grid-column: 2; }
+
+.fullpage {
+  width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0;
+  background: rgba(14, 15, 18, 0.94); color: var(--paper);
+}
+.fullpage[open] { display: flex; flex-direction: column; }
+.fullpage::backdrop { background: rgba(14, 15, 18, 0.6); }
+.fullpage__bar {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px clamp(16px, 3vw, 28px); border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.fullpage__bar strong { font-size: 0.9375rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fullpage__close {
+  flex: none; padding: 8px 14px; border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 999px;
+  background: transparent; color: inherit; font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+}
+.fullpage__close:hover { background: var(--paper); color: var(--ink); }
+.fullpage__body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 24px 0 64px; }
+.fullpage__page { max-width: 860px; margin: 0 auto; background: #fff; }
+.fullpage__page img { width: 100%; }
+html.has-fullpage { overflow: hidden; }
+
 .pager {
   max-width: var(--page); margin: 0 auto; padding: 48px var(--gutter) 0;
   display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
@@ -282,6 +314,8 @@ textarea.input { resize: vertical; line-height: 1.6; }
 .form__submit:disabled { opacity: 0.45; cursor: not-allowed; }
 .form__submit:disabled:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 @media (max-width: 860px) {
+  .work__full-btn { grid-column: auto; }
+  .fullpage__body { padding: 0 0 48px; }
   .contact { grid-template-columns: 1fr; }
   .contact__intro { position: static; }
 }

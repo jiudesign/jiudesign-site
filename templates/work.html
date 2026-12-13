@@ -51,13 +51,36 @@
   </aside>
 
   <div class="work__sheet">
+    {% if work.detail_pics %}<button class="work__open" type="button" data-fullpage-open aria-haspopup="dialog" aria-controls="fullpage">
+      <span class="work__open-badge">전체 페이지 보기</span>{% endif %}
     {% for s in work.picture.slices %}
     <img src="{{ s.url }}" alt="{{ work.title }}{% if work.picture.slices|length > 1 %} ({{ loop.index }}/{{ loop.length }}){% endif %}"
          {% if s.w %}width="{{ s.w }}" height="{{ s.h }}"{% endif %}
          {% if loop.index > 1 %}loading="lazy"{% endif %} decoding="async">
     {% endfor %}
+    {% if work.detail_pics %}</button>{% endif %}
   </div>
+  {% if work.detail_pics %}
+  <button class="btn work__full-btn" type="button" data-fullpage-open aria-haspopup="dialog" aria-controls="fullpage">상세페이지 전체 보기</button>
+  {% endif %}
 </article>
+
+{% if work.detail_pics %}
+<dialog class="fullpage" id="fullpage" aria-labelledby="fullpage-title">
+  <div class="fullpage__bar">
+    <strong id="fullpage-title">{{ work.title }}</strong>
+    <button class="fullpage__close" type="button" data-fullpage-close>닫기 <span aria-hidden="true">✕</span></button>
+  </div>
+  <div class="fullpage__body">
+    <div class="fullpage__page">
+      {% for d in work.detail_pics %}
+      <img src="{{ d.url }}" alt="{{ work.title }} 전체 페이지 ({{ loop.index }}/{{ loop.length }})"
+           width="{{ d.w }}" height="{{ d.h }}" loading="lazy" decoding="async">
+      {% endfor %}
+    </div>
+  </div>
+</dialog>
+{% endif %}
 
 <nav class="pager" aria-label="같은 분류의 다른 작업">
   {% if prev %}<a class="pager__prev" href="{{ prev.url }}"><span>이전 작업</span><strong>{{ prev.title }}</strong></a>{% else %}<span></span>{% endif %}
@@ -78,4 +101,5 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ asset('progress.js') }}" defer></script>
+{% if work.detail_pics %}<script src="{{ asset('fullpage.js') }}" defer></script>{% endif %}
 {% endblock %}

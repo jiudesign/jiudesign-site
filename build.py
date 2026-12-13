@@ -99,6 +99,8 @@ class Work:
     structure: list[str] = field(default_factory=list)
     featured: bool = False
     picture: Picture | None = None
+    detail: list[str] = field(default_factory=list)          # 전체 상세페이지 이미지 (순서대로)
+    detail_pics: list[dict] = field(default_factory=list)    # [{"url", "w", "h"}]
 
     @property
     def url(self) -> str:
@@ -161,6 +163,19 @@ def _image_path(value) -> str | None:
         if v.startswith(prefix):
             v = v[len(prefix):]
     return v
+
+
+def _detail_paths(value) -> list[str]:
+    """detail: 전체 상세페이지 이미지 목록. 문자열 하나 또는 목록 (관리자 화면 목록은 {file: ...} 모양)"""
+    if not value:
+        return []
+    items = value if isinstance(value, list) else [value]
+    out = []
+    for it in items:
+        path = _image_path(it.get("file") if isinstance(it, dict) else it)
+        if path:
+            out.append(path)
+    return out
 
 
 def _raw_works() -> list[tuple[str, dict, str | None]]:
@@ -236,6 +251,7 @@ def load_works(site: dict) -> list[Work]:
             summary=raw.get("summary") or None, client=raw.get("client") or None,
             structure=[str(x.get("item") if isinstance(x, dict) else x) for x in structure if x],
             featured=bool(raw.get("featured")),
+            detail=_detail_paths(raw.get("detail")),
         )
         entries.append((_to_datetime(raw.get("date")), order, work))
     if unsorted:
@@ -405,6 +421,36 @@ def remote_picture(url: str, cfg: dict) -> Picture:
     )
 
 
+def attach_detail(work: Work, cfg: dict, dest: Path, prefix: str) -> list[dict]:
+    """전체 상세페이지 이미지. 움직이는 GIF 는 그대로 복사해 움직임을 살리고, 나머지는 WebP 로 변환·분할"""
+    pics: list[dict] = []
+    for n, rel in enumerate(work.detail, 1):
+        src = IMAGES / rel
+        if not src.is_file():
+            Log.warn(f"{work.slug}: 전체 페이지 이미지 content/images/{rel} 없음 → 건너뜀")
+            continue
+        try:
+            with Image.open(src) as im:
+                w, h = im.size
+                animated = getattr(im, "n_frames", 1) > 1
+            if animated and src.stat().st_size <= MAX_ASSET_BYTES:
+                key = hashlib.sha1(src.read_bytes()).hexdigest()[:12]
+                name = f"detail-{key}{src.suffix.lower()}"
+                shutil.copy2(src, dest / name)
+                pics.append({"url": prefix + name, "w": w, "h": h})
+                continue
+            cache_dir, m = process_image(src, cfg)
+        except Exception as e:  # noqa: BLE001
+            Log.warn(f"{work.slug}: 전체 페이지 이미지 {rel} 를 열 수 없어 건너뜀 ({e})")
+            continue
+        for s in m["slices"]:
+            shutil.copy2(cache_dir / s["file"], dest / s["file"])
+            pics.append({"url": prefix + s["file"], "w": s["w"], "h": s["h"]})
+    if pics:
+        Log.info(f"전체 페이지  {work.slug}  이미지 {len(work.detail)}장 → {len(pics)}개 파일")
+    return pics
+
+
 def attach_pictures(works: list[Work], cfg: dict, mode: str) -> list[Work]:
     """이미지를 붙이고, 사이트에 올릴 작업물만 돌려준다.
 
@@ -436,6 +482,8 @@ def attach_pictures(works: list[Work], cfg: dict, mode: str) -> list[Work]:
                 width=m["width"], height=m["height"],
             )
             Log.info(f"이미지  {work.slug}  {m['width']}×{m['height']}px → {len(m['slices'])}조각")
+            if work.detail:
+                work.detail_pics = attach_detail(work, cfg, dest, prefix)
             kept.append(work)
             continue
 
@@ -525,6 +573,9 @@ def write_cms_config(site: dict) -> None:
                      "hint": "상세페이지 디자인일 때만 고르세요. 비워두면 All 에만 보입니다."},
                     {"label": "이미지", "name": "image", "widget": "image",
                      "hint": "상세페이지 원본(세로로 긴 이미지) 그대로 올리면 자동으로 변환·분할됩니다. 파일 하나 25MB 이하."},
+                    {"label": "전체 페이지 이미지 (선택)", "name": "detail", "widget": "list", "required": False,
+                     "field": {"label": "이미지", "name": "file", "widget": "image"},
+                     "hint": "대표 이미지를 누르면 열리는 전체 상세페이지입니다. 위에서부터 순서대로 추가하세요. 움직이는 GIF 도 그대로 보입니다."},
                     {"label": "컨셉", "name": "concept", "widget": "string", "required": False},
                     {"label": "톤앤매너", "name": "tone", "widget": "string", "required": False},
                     {"label": "작업 내용", "name": "summary", "widget": "text", "required": False},
