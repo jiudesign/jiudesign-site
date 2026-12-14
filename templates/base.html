@@ -7,7 +7,8 @@
 {% set page_desc = description if description is defined and description else (seo.home_description or site.description) %}
 <title>{{ page_title }}</title>
 <meta name="description" content="{{ page_desc }}">
-{% if seo.keywords %}<meta name="keywords" content="{{ seo.keywords|join(', ') }}">{% endif %}
+{% set meta_keywords = page_keywords if page_keywords is defined and page_keywords else seo.keywords %}
+{% if meta_keywords %}<meta name="keywords" content="{{ meta_keywords|join(', ') }}">{% endif %}
 {% if seo.naver_verification %}<meta name="naver-site-verification" content="{{ seo.naver_verification }}">{% endif %}
 {% if seo.google_verification %}<meta name="google-site-verification" content="{{ seo.google_verification }}">{% endif %}
 <meta name="robots" content="index, follow">
@@ -43,6 +44,7 @@
     <nav class="nav" aria-label="주 메뉴">
       <a href="/work/" {% if page_url.startswith('/work/') %}aria-current="page"{% endif %}>포트폴리오</a>
       {% if services %}<a href="/services/" {% if page_url.startswith('/services/') %}aria-current="page"{% endif %}>제작 안내</a>{% endif %}
+      {% if area %}<a href="/area/" {% if page_url.startswith('/area/') %}aria-current="page"{% endif %}>지역</a>{% endif %}
       <a href="/notes/" {% if page_url.startswith('/notes/') %}aria-current="page"{% endif %}>{{ site.pages.notes }}</a>
       <a href="/products/" {% if page_url.startswith('/products/') %}aria-current="page"{% endif %}>{{ site.pages.products }}</a>
     </nav>
@@ -69,6 +71,11 @@
     <nav class="foot__nav" aria-label="포트폴리오 분류">
       {% for c in categories %}<a href="/work/{{ c.slug }}/">{{ c.name }}</a>{% endfor %}
     </nav>
+    {% if area %}
+    <nav class="foot__nav" aria-label="작업 지역">
+      <a href="/area/">파주·일산·고양·김포 상세페이지·배달앱 배너 제작</a>
+    </nav>
+    {% endif %}
     <p class="foot__copy">© {{ year }} {{ site.title }}</p>
   </div>
 </footer>

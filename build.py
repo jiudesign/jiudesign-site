@@ -667,6 +667,35 @@ def write_cms_config(site: dict) -> None:
 # ─────────────────────────────────────────────
 # 페이지 생성
 # ─────────────────────────────────────────────
+def load_area(site: dict, services: list[dict]):
+    """작업 지역 안내 페이지 (content/area.yaml). 없으면 지역 페이지를 만들지 않음"""
+    path = CONTENT / "area.yaml"
+    if not path.exists():
+        return None
+    data = read_yaml(path) or {}
+    if not isinstance(data, dict) or not data.get("headline"):
+        return None
+    svc_by_slug = {s["slug"]: s for s in services}
+    lst = lambda k: [x for x in (data.get(k) or []) if x]
+    out = {
+        **data, "url": "/area/",
+        "title": data.get("title") or data.get("headline"),
+        "headline": data.get("headline"),
+        "lead": data.get("lead") or "",
+        "description": data.get("description") or data.get("lead") or "",
+        "areas": [a for a in lst("areas") if isinstance(a, dict) and a.get("name")],
+        "keywords": [str(x) for x in lst("keywords")],
+        "services": [svc_by_slug[str(s)] for s in (data.get("services") or []) if str(s) in svc_by_slug],
+        "faq": [f for f in lst("faq") if isinstance(f, dict) and f.get("q") and f.get("a")],
+    }
+    out["faq_ld"] = {
+        "@context": "https://schema.org", "@type": "FAQPage",
+        "mainEntity": [{"@type": "Question", "name": str(f["q"]),
+                        "acceptedAnswer": {"@type": "Answer", "text": str(f["a"])}} for f in out["faq"]],
+    } if out["faq"] else None
+    return out
+
+
 def build(mode: str = "skip") -> None:
     started = dt.datetime.now()
     site = read_yaml(CONTENT / "site.yaml")
@@ -677,7 +706,8 @@ def build(mode: str = "skip") -> None:
     notes = load_notes()
     products = load_products()
     services = load_services(site)
-    Log.info(f"작업물 {len(works)}개 · 노트 {len(notes)}개 · 상품 {len(products)}개 · 서비스 {len(services)}개")
+    area = load_area(site, services)
+    Log.info(f"작업물 {len(works)}개 · 노트 {len(notes)}개 · 상품 {len(products)}개 · 서비스 {len(services)}개 · 지역 안내 {'있음' if area else '없음'}")
 
     shutil.rmtree(DIST, ignore_errors=True)
     DIST.mkdir(parents=True)
@@ -707,7 +737,7 @@ def build(mode: str = "skip") -> None:
         site=site, asset=lambda name: assets[name], categories=site["categories"],
         by_cat=by_cat, by_sub=by_sub, year=dt.date.today().year, base_url=base_url,
         og_image=(featured.picture.thumb if featured and featured.picture else ""),
-        services=services, seo=site.get("seo") or {},
+        services=services, area=area, seo=site.get("seo") or {},
     )
     env.filters["abs"] = lambda u: u if (u or "").startswith("http") else base_url + (u or "")
     seo = site.get("seo") or {}
@@ -763,6 +793,33 @@ def build(mode: str = "skip") -> None:
         for sv in services:
             render("service.html", sv["url"], service=sv,
                    works=(by_cat[sv["category"]["slug"]][:8] if sv["category"] else []))
+    if area:
+        area_works = (by_cat.get("detail-page", [])[:6] + by_cat.get("delivery-app", [])[:2]) or works[:8]
+        cities = [a.get("area_name") or a["name"] for a in area["areas"]]
+        area_ld = {
+            "@context": "https://schema.org",
+            "@type": "ProfessionalService",
+            "name": site["title"],
+            "url": base_url + "/area/",
+            "image": og_abs,
+            "telephone": (site.get("contact") or {}).get("phone", ""),
+            "description": area["description"],
+            "provider": {"@id": base_url + "/#business"},
+            "areaServed": [{"@type": "City", "name": c} for c in cities],
+            "makesOffer": [{"@type": "Offer", "itemOffered": {
+                "@type": "Service", "name": sv["name"], "url": base_url + sv["url"]}}
+                for sv in area["services"]],
+        }
+        breadcrumb_ld = {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "홈", "item": base_url + "/"},
+                {"@type": "ListItem", "position": 2, "name": "작업 지역", "item": base_url + "/area/"},
+            ],
+        }
+        render("area.html", "/area/", area=area, works=area_works,
+               area_ld=area_ld, breadcrumb_ld=breadcrumb_ld)
     render("contact.html", "/contact/")
     render("notes.html", "/notes/", notes=notes)
     for note in notes:

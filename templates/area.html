@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_macros.html" import card %}
+{% set title = area.title or area.headline %}
+{% set description = area.description %}
+{% set page_keywords = area.keywords %}
+{% block jsonld %}
+<script type="application/ld+json">{{ area_ld|tojson }}</script>
+<script type="application/ld+json">{{ breadcrumb_ld|tojson }}</script>
+{% if area.faq_ld %}<script type="application/ld+json">{{ area.faq_ld|tojson }}</script>{% endif %}
+{% endblock %}
+{% block main %}
+<article class="svc">
+  <header class="svc__head">
+    <p class="work__crumb"><a class="work__cat" href="/">홈</a></p>
+    <h1 class="svc__title">{{ area.headline }}</h1>
+    <p class="svc__lead">{{ area.lead }}</p>
+    <div class="hero__actions">
+      <a class="btn" href="/contact/">제작 문의하기</a>
+      <a class="btn btn--ghost" href="tel:{{ site.contact.phone|tel }}">{{ site.contact.phone }}</a>
+      <a class="btn btn--ghost" href="/work/">포트폴리오 보기</a>
+    </div>
+  </header>
+
+  {% if area.areas %}
+  <section class="svc__block" aria-labelledby="area-h">
+    <h2 id="area-h" class="section__title">작업 지역</h2>
+    <div class="svc__points">
+      {% for a in area.areas %}
+      <div class="svc__point">
+        <h3>{{ a.name }}</h3>
+        <p>{{ a.area_name }}{% if a.detail %} — {{ a.detail }}{% endif %}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if area.services %}
+  <section class="svc__block" aria-labelledby="svc-h">
+    <h2 id="svc-h" class="section__title">맡기실 수 있는 작업</h2>
+    <div class="svc-list">
+      {% for sv in area.services %}
+      <a class="svc-row" href="{{ sv.url }}">
+        <h3 class="svc-row__name">{{ sv.name }}</h3>
+        <p class="svc-row__lead">{{ sv.lead }}</p>
+        <span class="svc-row__more">{{ sv.name }} 안내 보기</span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if area.keywords %}
+  <section class="svc__block" aria-labelledby="kw-h">
+    <h2 id="kw-h" class="section__title">이런 작업을 찾으신다면</h2>
+    <p class="svc__lead">{{ area.keywords|join(', ') }} 모두 작업합니다. 제품이나 매장이 있으신 지역을 알려주시면 맞춰 진행해 드립니다.</p>
+  </section>
+  {% endif %}
+
+  {% if works %}
+  <section class="svc__block" aria-labelledby="pf-h">
+    <div class="section__head">
+      <h2 id="pf-h" class="section__title">작업 포트폴리오</h2>
+      <a class="section__link" href="/work/">전체 보기</a>
+    </div>
+    <div class="grid">
+      {% for w in works %}{{ card(w) }}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if area.faq %}
+  <section class="svc__block" aria-labelledby="faq-h">
+    <h2 id="faq-h" class="section__title">자주 묻는 질문</h2>
+    <div class="faq">
+      {% for f in area.faq %}
+      <details class="faq__item" {% if loop.first %}open{% endif %}>
+        <summary>{{ f.q }}</summary>
+        <p>{{ f.a }}</p>
+      </details>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</article>
+{% endblock %}
