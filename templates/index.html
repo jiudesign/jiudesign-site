@@ -4,6 +4,7 @@
 {% block main %}
 <section class="hero">
   <div class="hero__text">
+    <p class="eyebrow">상세페이지 · 배달앱 배너 디자인 스튜디오</p>
     <h1 class="hero__title">{{ site.hero.headline }}</h1>
     <p class="hero__sub">{{ site.hero.sub }}</p>
     <div class="hero__actions">
@@ -45,6 +46,7 @@
 
 {% if services %}
 <section class="section section--svc" aria-labelledby="svc-h">
+  <p class="eyebrow">SERVICE</p>
   <h2 id="svc-h" class="section__title">제작 안내</h2>
   <div class="svc-list svc-list--home">
     {% for sv in services %}
@@ -59,6 +61,7 @@
 {% endif %}
 
 <section class="section" aria-labelledby="works-h">
+  <p class="eyebrow">PORTFOLIO</p>
   <div class="section__head">
     <h2 id="works-h" class="section__title">작업물</h2>
     <p class="section__note">디자이너를 시작한 후 차곡차곡 쌓아온 작업물입니다.</p>
