@@ -99,6 +99,7 @@ class Work:
     structure: list[str] = field(default_factory=list)
     featured: bool = False
     created: dt.datetime | None = None                       # 등록일 (포트폴리오 일지용)
+    file: str | None = None                                  # 원본 파일 이름(확장자 제외) — 일지 편집용
     picture: Picture | None = None
     detail: list[str] = field(default_factory=list)          # 전체 상세페이지 이미지 (순서대로)
     detail_pics: list[dict] = field(default_factory=list)    # [{"url", "w", "h"}]
@@ -260,6 +261,7 @@ def load_works(site: dict) -> list[Work]:
             detail=_detail_paths(raw.get("detail")),
         )
         work.created = _to_datetime(raw.get("date"))
+        work.file = file_slug or slug
         entries.append((work.created, order, work))
     if unsorted:
         Log.warn(f"세부 분류가 없는 작업물 {len(unsorted)}개 — 'All' 에만 보입니다: "
@@ -735,8 +737,26 @@ def _clean_text(s: str) -> str:
     return " ".join(lines).strip()
 
 
+JOURNAL_DIR = CONTENT / "journal"
+
+
+def _load_blog_override(file_stem: str | None) -> dict:
+    """대표님이 일지에서 직접 고친 블로그 글(content/journal/<파일>.json). 없으면 빈 dict."""
+    if not file_stem:
+        return {}
+    p = JOURNAL_DIR / f"{file_stem}.json"
+    if not p.exists():
+        return {}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+
 def build_blog_post(work: "Work", site: dict, base_url: str) -> dict:
-    """작업 하나로 네이버 블로그에 바로 붙여넣을 수 있는 글(제목·본문·해시태그)을 만든다."""
+    """작업 하나로 네이버 블로그에 바로 붙여넣을 수 있는 글(제목·본문·해시태그)을 만든다.
+    content/journal/<파일>.json 에 수정본이 있으면 그 항목을 우선 사용한다."""
     kind = _KIND.get(work.category["slug"], work.category["name"])
     field = (work.subcategory or {}).get("name") or ""           # 업종 (예: 식품·건강기능식품)
     phone = (site.get("contact") or {}).get("phone", "")
@@ -790,8 +810,21 @@ def build_blog_post(work: "Work", site: dict, base_url: str) -> dict:
         t = t.strip()
         if t and t not in seen:
             seen.add(t); uniq.append(t)
+    tags_final = uniq[:12]
 
-    return {"title": title, "body": body, "tags": uniq[:12]}
+    # 대표님이 일지에서 고친 수정본이 있으면 우선 적용
+    override = _load_blog_override(work.file)
+    if str(override.get("title") or "").strip():
+        title = str(override["title"]).strip()
+    if str(override.get("body") or "").strip():
+        body = str(override["body"])
+    ov_tags = override.get("tags")
+    if isinstance(ov_tags, list) and ov_tags:
+        tags_final = [str(t).lstrip("#").strip() for t in ov_tags if str(t).strip()]
+    elif isinstance(ov_tags, str) and ov_tags.strip():
+        tags_final = [t.lstrip("#").strip() for t in ov_tags.split() if t.strip()]
+
+    return {"title": title, "body": body, "tags": tags_final, "edited": bool(override)}
 
 
 def build(mode: str = "skip") -> None:
