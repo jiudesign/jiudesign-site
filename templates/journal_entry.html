@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% set title = work.title ~ " — 블로그 글" %}
+{% set description = work.blog.title %}
+{% block head %}<meta name="robots" content="noindex, follow">{% endblock %}
+{% block main %}
+<article class="svc jr">
+  <header class="svc__head">
+    <p class="work__crumb"><a class="work__cat" href="/journal/">포트폴리오 일지</a></p>
+    <h1 class="svc__title">{{ work.title }}</h1>
+    <p class="svc__lead">{{ work.subcategory.name if work.subcategory else work.category.name }}{% if work.created %} · {{ work.created|kdate }}{% endif %}</p>
+    <div class="hero__actions">
+      <a class="btn btn--ghost" href="{{ work.url }}">상세페이지 전체 보기</a>
+    </div>
+  </header>
+
+  <div class="jr__grid">
+    <section class="jr__post" aria-labelledby="post-h">
+      <div class="section__head"><h2 id="post-h" class="section__title">네이버 블로그용 글</h2></div>
+      <p class="jr__hint">네이버 블로그 <b>글쓰기</b>에 아래 내용을 붙여넣고, 오른쪽 이미지를 올리면 됩니다.</p>
+
+      <div class="jr__block">
+        <div class="jr__block-head"><b>제목</b><button class="jr__copy" type="button" data-copy="#jr-title">복사</button></div>
+        <p class="jr__title-text" id="jr-title">{{ work.blog.title }}</p>
+      </div>
+
+      <div class="jr__block">
+        <div class="jr__block-head"><b>본문</b><button class="jr__copy" type="button" data-copy="#jr-body">복사</button></div>
+        <pre class="jr__body-text" id="jr-body">{{ work.blog.body }}</pre>
+      </div>
+
+      <div class="jr__block">
+        <div class="jr__block-head"><b>해시태그</b><button class="jr__copy" type="button" data-copy="#jr-tags">복사</button></div>
+        <p class="jr__tags" id="jr-tags">{% for t in work.blog.tags %}#{{ t }}{% if not loop.last %} {% endif %}{% endfor %}</p>
+      </div>
+
+      <button class="btn jr__copyall" type="button" data-copy="#jr-title,#jr-body,#jr-tags">제목·본문·태그 한번에 복사</button>
+    </section>
+
+    <aside class="jr__imgs" aria-labelledby="img-h">
+      <div class="section__head"><h2 id="img-h" class="section__title">이미지</h2></div>
+      <p class="jr__hint">이미지를 눌러 저장한 뒤 블로그에 올리세요.</p>
+      {% if work.picture %}
+        {% for s in work.picture.slices %}
+        <a class="jr__img" href="{{ s.url }}" download target="_blank" rel="noopener">
+          <img src="{{ s.url }}" alt="{{ work.title }} 이미지 {{ loop.index }}" loading="lazy" decoding="async">
+        </a>
+        {% endfor %}
+      {% endif %}
+    </aside>
+  </div>
+
+  {% if prev or next %}
+  <nav class="pager" aria-label="다른 일지">
+    {% if prev %}<a href="{{ prev.journal_url }}"><span>이전 작업</span><strong>{{ prev.title }}</strong></a>{% endif %}
+    {% if next %}<a class="pager__next" href="{{ next.journal_url }}"><span>다음 작업</span><strong>{{ next.title }}</strong></a>{% endif %}
+  </nav>
+  {% endif %}
+</article>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('journal.js') }}" defer></script>{% endblock %}

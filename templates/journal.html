@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% set title = "포트폴리오 일지" %}
+{% set description = "지우디자인 작업 기록. 작업마다 네이버 블로그에 바로 올릴 수 있는 글(제목·본문·해시태그)과 이미지를 정리해 둡니다." %}
+{% block main %}
+<section class="section section--page">
+  <div class="pagehead">
+    <p class="eyebrow">JOURNAL</p>
+    <h1 class="pagehead__title">포트폴리오 일지</h1>
+    <p class="pagehead__intro">작업을 날짜순으로 기록합니다. 각 작업마다 <b>네이버 블로그에 바로 올릴 수 있는 글</b>이 준비돼 있어요. 눌러서 복사하고 이미지를 올리면 끝입니다.</p>
+  </div>
+  <ul class="journal">
+    {% for w in works %}
+    <li class="journal__item">
+      <a class="journal__link" href="{{ w.journal_url }}">
+        <span class="journal__thumb">{% if w.picture %}<img src="{{ w.picture.thumb }}" width="{{ w.picture.thumb_w }}" height="{{ w.picture.thumb_h }}" alt="" loading="lazy" decoding="async">{% endif %}</span>
+        <span class="journal__meta">
+          <span class="journal__cat">{{ w.subcategory.name if w.subcategory else w.category.name }}</span>
+          <strong class="journal__title">{{ w.title }}</strong>
+          {% if w.created %}<time class="journal__date" datetime="{{ w.created.date() }}">{{ w.created|kdate }}</time>{% endif %}
+        </span>
+        <span class="journal__go">블로그 글 보기 →</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

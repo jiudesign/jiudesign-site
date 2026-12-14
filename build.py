@@ -98,9 +98,15 @@ class Work:
     client: str | None = None
     structure: list[str] = field(default_factory=list)
     featured: bool = False
+    created: dt.datetime | None = None                       # 등록일 (포트폴리오 일지용)
     picture: Picture | None = None
     detail: list[str] = field(default_factory=list)          # 전체 상세페이지 이미지 (순서대로)
     detail_pics: list[dict] = field(default_factory=list)    # [{"url", "w", "h"}]
+    blog: dict | None = None                                 # 네이버 블로그용 글 (제목·본문·태그)
+
+    @property
+    def journal_url(self) -> str:
+        return f"/journal/{self.slug}/"
 
     @property
     def url(self) -> str:
@@ -253,7 +259,8 @@ def load_works(site: dict) -> list[Work]:
             featured=bool(raw.get("featured")),
             detail=_detail_paths(raw.get("detail")),
         )
-        entries.append((_to_datetime(raw.get("date")), order, work))
+        work.created = _to_datetime(raw.get("date"))
+        entries.append((work.created, order, work))
     if unsorted:
         Log.warn(f"세부 분류가 없는 작업물 {len(unsorted)}개 — 'All' 에만 보입니다: "
                  + ", ".join(unsorted[:8]) + (" …" if len(unsorted) > 8 else ""))
@@ -696,6 +703,97 @@ def load_area(site: dict, services: list[dict]):
     return out
 
 
+# ─────────────────────────────────────────────
+# 포트폴리오 일지 — 작업 메타데이터로 네이버 블로그용 글 자동 생성
+# ─────────────────────────────────────────────
+_KIND = {
+    "detail-page": "상세페이지",
+    "delivery-app": "배달앱 배너",
+    "brochure": "브로슈어·팜플렛",
+    "poster": "포스터·배너",
+    "package": "패키지",
+    "ai": "AI 디자인",
+}
+_CAT_TAGS = {
+    "detail-page": ["상세페이지제작", "상세페이지디자인", "스마트스토어상세페이지", "쿠팡상세페이지"],
+    "delivery-app": ["배달앱배너", "배민배너", "쿠팡이츠배너", "가게배너제작"],
+    "brochure": ["브로슈어디자인", "팜플렛디자인", "회사소개서디자인"],
+    "poster": ["포스터디자인", "현수막디자인", "배너디자인"],
+    "package": ["패키지디자인", "포장디자인", "박스디자인"],
+    "ai": ["AI디자인", "AI이미지", "제품연출"],
+}
+_REGION_TAGS = ["파주상세페이지제작", "일산상세페이지", "고양상세페이지", "김포상세페이지"]
+
+
+def _clean_text(s: str) -> str:
+    """관리자 화면이 남긴 잡음(빈 줄 과다, 시각 메모 등) 정리"""
+    if not s:
+        return ""
+    lines = [ln.strip() for ln in str(s).splitlines()]
+    # '오전 3:46' 같은 시각만 있는 줄 제거
+    lines = [ln for ln in lines if ln and not re.fullmatch(r"(오전|오후)?\s*\d{1,2}:\d{2}", ln)]
+    return " ".join(lines).strip()
+
+
+def build_blog_post(work: "Work", site: dict, base_url: str) -> dict:
+    """작업 하나로 네이버 블로그에 바로 붙여넣을 수 있는 글(제목·본문·해시태그)을 만든다."""
+    kind = _KIND.get(work.category["slug"], work.category["name"])
+    field = (work.subcategory or {}).get("name") or ""           # 업종 (예: 식품·건강기능식품)
+    phone = (site.get("contact") or {}).get("phone", "")
+    concept = _clean_text(work.concept or "")
+    tone = _clean_text(work.tone or "")
+    summary = _clean_text(work.summary or "")
+    client = _clean_text(work.client or "")
+
+    # 제목 — 키워드를 앞에 두고 작업명을 뒤에
+    head_kw = f"{field.split('·')[0]} {kind}".strip() if field else kind
+    title = f"{head_kw} 제작 사례 — {work.title}"
+
+    # 본문
+    paras = []
+    paras.append(
+        f"안녕하세요, 파주에 자리한 지우디자인 스튜디오입니다. "
+        f"이번에 작업한 {kind} 디자인 사례를 소개합니다."
+    )
+    overview = [f"· 작업 : {kind} 디자인", f"· 품목 : {work.title}"]
+    if field:
+        overview.append(f"· 분야 : {field}")
+    if client:
+        overview.append(f"· 의뢰 : {client}")
+    paras.append("[ 작업 개요 ]\n" + "\n".join(overview))
+    if concept:
+        paras.append(f"[ 컨셉 ]\n{concept}")
+    if tone:
+        paras.append(f"[ 톤앤매너 ]\n{tone}")
+    if work.structure:
+        steps = "\n".join(f"{i}. {s}" for i, s in enumerate(work.structure, 1))
+        paras.append("[ 구성 ]\n" + steps)
+    if summary and summary != concept:
+        paras.append(f"[ 작업 내용 ]\n{summary}")
+    paras.append(
+        "지우디자인은 파주·일산·고양·김포 지역의 스마트스토어·쿠팡 상세페이지와 "
+        "배달의민족·쿠팡이츠 배너를 제작합니다. 판매할 제품이나 매장이 있으시면 편하게 문의 주세요."
+        + (f"\n▶ 제작 문의 : {phone}" if phone else "")
+        + f"\n▶ 포트폴리오 : {base_url}{work.url}"
+    )
+    body = "\n\n".join(paras)
+
+    # 해시태그
+    tags = list(_CAT_TAGS.get(work.category["slug"], []))
+    if field:
+        tags.append(re.sub(r"[·\s]", "", field.split("·")[0]) + ("상세페이지" if work.category["slug"] == "detail-page" else ""))
+    tags += _REGION_TAGS
+    tags.append("지우디자인")
+    # 중복 제거(순서 유지)
+    seen, uniq = set(), []
+    for t in tags:
+        t = t.strip()
+        if t and t not in seen:
+            seen.add(t); uniq.append(t)
+
+    return {"title": title, "body": body, "tags": uniq[:12]}
+
+
 def build(mode: str = "skip") -> None:
     started = dt.datetime.now()
     site = read_yaml(CONTENT / "site.yaml")
@@ -737,7 +835,7 @@ def build(mode: str = "skip") -> None:
         site=site, asset=lambda name: assets[name], categories=site["categories"],
         by_cat=by_cat, by_sub=by_sub, year=dt.date.today().year, base_url=base_url,
         og_image=(featured.picture.thumb if featured and featured.picture else ""),
-        services=services, area=area, seo=site.get("seo") or {},
+        services=services, area=area, journal_on=bool(works), seo=site.get("seo") or {},
     )
     env.filters["abs"] = lambda u: u if (u or "").startswith("http") else base_url + (u or "")
     seo = site.get("seo") or {}
@@ -820,6 +918,14 @@ def build(mode: str = "skip") -> None:
         }
         render("area.html", "/area/", area=area, works=area_works,
                area_ld=area_ld, breadcrumb_ld=breadcrumb_ld)
+    # 포트폴리오 일지 — 작업 기록 + 네이버 블로그용 글 자동 생성
+    if works:
+        render("journal.html", "/journal/", works=works)
+        for i, w in enumerate(works):
+            w.blog = build_blog_post(w, site, base_url)
+            render("journal_entry.html", w.journal_url, work=w,
+                   prev=works[i - 1] if i > 0 else None,
+                   next=works[i + 1] if i + 1 < len(works) else None)
     render("contact.html", "/contact/")
     render("notes.html", "/notes/", notes=notes)
     for note in notes:
@@ -832,7 +938,8 @@ def build(mode: str = "skip") -> None:
     (DIST / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + "".join(f"  <url><loc>{base_url}{u}</loc><lastmod>{today}</lastmod></url>\n" for u in urls)
+        + "".join(f"  <url><loc>{base_url}{u}</loc><lastmod>{today}</lastmod></url>\n"
+                  for u in urls if not (u.startswith("/journal/") and u != "/journal/"))
         + "</urlset>\n", encoding="utf-8")
     write_rss(site, base_url, works, notes)
     (DIST / "robots.txt").write_text(
