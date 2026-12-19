@@ -976,7 +976,7 @@ def build(mode: str = "skip") -> None:
         + "</urlset>\n", encoding="utf-8")
     write_rss(site, base_url, works, notes)
     (DIST / "robots.txt").write_text(
-        f"User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: {base_url}/sitemap.xml\n")
+        f"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /stats/\nSitemap: {base_url}/sitemap.xml\n")
     # Cloudflare Pages 캐시 헤더: 해시가 붙은 파일은 1년, HTML 은 매번 확인
     (DIST / "_headers").write_text(
         "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n"

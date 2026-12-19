@@ -7,5 +7,10 @@
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     "run_worker_first": true
-  }
+  },
+  // 방문 카운터 저장소 (Durable Object, SQLite — 무료 플랜 사용 가능, 첫 배포 때 자동 생성)
+  "durable_objects": {
+    "bindings": [{ "name": "VISITS", "class_name": "VisitCounter" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VisitCounter"] }]
 }
